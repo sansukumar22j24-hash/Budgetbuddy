@@ -7,9 +7,10 @@ import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/controllers/auth_controller.dart';
 import 'features/auth/models/auth_models.dart';
-import 'features/auth/presentation/authenticated_home_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/widgets/auth_header.dart';
+import 'features/shell/controllers/navigation_controller.dart';
+import 'features/shell/presentation/spendwise_shell_screen.dart';
 
 /// Root SpendWise application widget with persistent JWT auth routing.
 class SpendWiseApp extends StatelessWidget {
@@ -37,9 +38,16 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
 
+    ref.listen<AuthState>(authControllerProvider, (previous, next) {
+      if (previous?.status == AuthStatus.authenticated &&
+          next.status == AuthStatus.unauthenticated) {
+        ref.read(navigationControllerProvider.notifier).reset();
+      }
+    });
+
     return switch (authState.status) {
       AuthStatus.checking => const _SessionCheckingScreen(),
-      AuthStatus.authenticated => AuthenticatedHomeScreen(user: authState.user!),
+      AuthStatus.authenticated => SpendWiseShellScreen(user: authState.user!),
       AuthStatus.offlineWithSession => _OfflineSessionScreen(
           message: authState.errorMessage ?? 'Unable to verify your session right now.',
         ),

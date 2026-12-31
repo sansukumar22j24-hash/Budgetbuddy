@@ -288,14 +288,34 @@ void main() {
       await tester.tap(find.byKey(const Key('register_submit_button')));
       await tester.pumpAndSettle();
 
-      // Lands cleanly on authenticated home with real user data & health status
-      expect(find.text('Kavya Iyer'), findsOneWidget);
-      expect(find.text('kavya@example.com'), findsOneWidget);
-      expect(find.text('0002_revoked_tokens'), findsOneWidget);
+      // Lands cleanly on Home tab of the bottom navigation shell
+      expect(find.text('Hello, Kavya Iyer'), findsOneWidget);
       expect(await storage.readAccessToken(), 'reg-jwt');
 
+      // Navigate to Profile tab to inspect live account info & logout
+      await tester.tap(find.byKey(const Key('bottom_nav_profile')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('kavya@example.com').hitTestable(), findsOneWidget);
+      final profileScroll = find.descendant(
+        of: find.byKey(const PageStorageKey<String>('profile_tab_scroll')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('0002_revoked_tokens'),
+        200,
+        scrollable: profileScroll,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('0002_revoked_tokens').hitTestable(), findsOneWidget);
+
       // Logout via confirmation dialog revokes token & returns to LoginScreen
-      await tester.ensureVisible(find.byKey(const Key('logout_button')));
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('logout_button')),
+        200,
+        scrollable: profileScroll,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('logout_button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('confirm_logout_button')));
@@ -324,8 +344,10 @@ void main() {
       await tester.pumpWidget(_buildTestScope(storage: storage, mockClient: mockClient));
       await tester.pumpAndSettle();
 
-      expect(find.text('Meera Nair'), findsOneWidget);
-      expect(find.text('meera@example.com'), findsOneWidget);
+      expect(find.text('Hello, Meera Nair'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('bottom_nav_profile')));
+      await tester.pumpAndSettle();
+      expect(find.text('meera@example.com').hitTestable(), findsOneWidget);
     });
   });
 }
