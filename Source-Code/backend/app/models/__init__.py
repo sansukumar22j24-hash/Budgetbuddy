@@ -18,7 +18,7 @@ from app.models.planning import (
     Notification,
     SavingsGoal,
 )
-from app.models.user import User, UserPreference
+from app.models.user import RevokedToken, User, UserPreference
 
 __all__ = [
     "Achievement",
@@ -31,6 +31,7 @@ __all__ = [
     "Notification",
     "PaymentMethod",
     "RecurringExpense",
+    "RevokedToken",
     "SavingsGoal",
     "SplitExpense",
     "SplitParticipant",

@@ -48,6 +48,7 @@ EXPECTED_TABLES = {
     "weekly_budgets",
     "budget_envelopes",
     "recurring_expenses",
+    "revoked_tokens",
     "expenses",
     "income",
     "split_expenses",

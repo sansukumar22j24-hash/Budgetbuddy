@@ -14,13 +14,11 @@ class ApiClient {
   ApiClient({
     String? baseUrl,
     http.Client? httpClient,
-    TokenReader? readToken,
-    UnauthorizedHandler? onUnauthorized,
+    this._readToken,
+    this._onUnauthorized,
     Duration? timeout,
   })  : _baseUrl = (baseUrl ?? AppConfig.apiBaseUrl).replaceAll(RegExp(r'/+$'), ''),
         _httpClient = httpClient ?? http.Client(),
-        _readToken = readToken,
-        _onUnauthorized = onUnauthorized,
         _timeout = timeout ?? AppConfig.apiTimeout;
 
   final String _baseUrl;
@@ -152,10 +150,21 @@ class ApiClient {
     }
 
     final errorObj = decoded?['error'];
-    final message = errorObj is Map<String, dynamic> && errorObj['message'] != null
+    var message = errorObj is Map<String, dynamic> && errorObj['message'] != null
         ? errorObj['message'].toString()
         : (decoded?['detail']?.toString() ?? 'Request failed ($statusCode).');
     final code = errorObj is Map<String, dynamic> ? errorObj['code']?.toString() : null;
+
+    if (statusCode == 422 && errorObj is Map<String, dynamic>) {
+      final details = errorObj['details'];
+      if (details is List && details.isNotEmpty) {
+        final first = details.first;
+        if (first is Map<String, dynamic> && first['msg'] != null) {
+          final rawMsg = first['msg'].toString();
+          message = rawMsg.replaceFirst(RegExp(r'^Value error,\s*'), '');
+        }
+      }
+    }
 
     if (statusCode == 401) {
       if (includeAuth && _onUnauthorized != null) {

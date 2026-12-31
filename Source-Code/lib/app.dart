@@ -1,25 +1,17 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/config/app_config.dart';
-import 'core/constants/api_endpoints.dart';
-import 'core/providers/core_providers.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
-import 'shared/models/health_status.dart';
+import 'features/auth/controllers/auth_controller.dart';
+import 'features/auth/models/auth_models.dart';
+import 'features/auth/presentation/authenticated_home_screen.dart';
+import 'features/auth/presentation/login_screen.dart';
+import 'features/auth/presentation/widgets/auth_header.dart';
 
-/// Live health-check provider verifying Flutter -> FastAPI -> SQLite connectivity.
-final backendHealthProvider = FutureProvider.autoDispose<HealthStatus>((ref) async {
-  final apiClient = ref.watch(apiClientProvider);
-  final json = await apiClient.getJson(ApiEndpoints.health, includeAuth: false);
-  return HealthStatus.fromJson(json);
-});
-
-/// Root SpendWise application widget.
-///
-/// Stage 1 renders the real architecture & backend connectivity verification view.
-/// Stage 2 replaces this home route with the Splash & Onboarding flow.
+/// Root SpendWise application widget with persistent JWT auth routing.
 class SpendWiseApp extends StatelessWidget {
   const SpendWiseApp({super.key});
 
@@ -31,195 +23,76 @@ class SpendWiseApp extends StatelessWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
-      home: const FoundationBootstrapScreen(),
+      home: const AuthGate(),
     );
   }
 }
 
-class FoundationBootstrapScreen extends ConsumerWidget {
-  const FoundationBootstrapScreen({super.key});
+/// Switches cleanly between session check, login/registration, offline retry,
+/// and the authenticated user home screen.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authControllerProvider);
+
+    return switch (authState.status) {
+      AuthStatus.checking => const _SessionCheckingScreen(),
+      AuthStatus.authenticated => AuthenticatedHomeScreen(user: authState.user!),
+      AuthStatus.offlineWithSession => _OfflineSessionScreen(
+          message: authState.errorMessage ?? 'Unable to verify your session right now.',
+        ),
+      AuthStatus.unauthenticated => const LoginScreen(),
+    };
+  }
+}
+
+class _SessionCheckingScreen extends StatelessWidget {
+  const _SessionCheckingScreen();
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final healthAsync = ref.watch(backendHealthProvider);
 
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    decoration: BoxDecoration(
-                      gradient: isDark
-                          ? AppColors.heroGradientDark
-                          : AppColors.heroGradientLight,
-                      borderRadius: BorderRadius.circular(AppRadius.xxl),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: const Icon(
-                            Icons.account_balance_wallet_rounded,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          AppConfig.appName,
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          'Smart Weekly Spending Limit & Expense Manager',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Wrap(
-                          spacing: AppSpacing.xs,
-                          runSpacing: AppSpacing.xs,
-                          children: <Widget>[
-                            _InfoPill(label: '${AppConfig.currencySymbol} ${AppConfig.currencyCode}'),
-                            const _InfoPill(label: AppConfig.timezoneName),
-                            const _InfoPill(label: 'DD/MM/YYYY'),
-                          ],
-                        ),
-                      ],
-                    ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    gradient: isDark
+                        ? AppColors.heroGradientDark
+                        : AppColors.heroGradientLight,
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Backend & Database Status',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: AppSpacing.xxs),
-                          Text(
-                            AppConfig.apiBaseUrl,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          healthAsync.when(
-                            loading: () => const Row(
-                              children: <Widget>[
-                                SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2.2),
-                                ),
-                                SizedBox(width: AppSpacing.sm),
-                                Text('Connecting to FastAPI backend...'),
-                              ],
-                            ),
-                            error: (err, _) => Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Row(
-                                  children: <Widget>[
-                                    const Icon(
-                                      Icons.cloud_off_rounded,
-                                      color: AppColors.danger,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Expanded(
-                                      child: Text(
-                                        'Backend not reachable',
-                                        style: theme.textTheme.labelLarge?.copyWith(
-                                          color: AppColors.danger,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(err.toString(), style: theme.textTheme.bodyMedium),
-                              ],
-                            ),
-                            data: (status) => Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Row(
-                                  children: <Widget>[
-                                    Icon(
-                                      status.isHealthy
-                                          ? Icons.verified_rounded
-                                          : Icons.warning_amber_rounded,
-                                      color: status.isHealthy
-                                          ? AppColors.success
-                                          : AppColors.warning,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: AppSpacing.xs),
-                                    Text(
-                                      status.isHealthy
-                                          ? 'Connected to SQLite'
-                                          : 'Service degraded',
-                                      style: theme.textTheme.labelLarge?.copyWith(
-                                        color: status.isHealthy
-                                            ? AppColors.success
-                                            : AppColors.warning,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.sm),
-                                _StatusRow(label: 'Service', value: status.service),
-                                _StatusRow(label: 'Date (IST)', value: status.serverDateIst),
-                                _StatusRow(label: 'Database', value: status.dbDialect.toUpperCase()),
-                                _StatusRow(
-                                  label: 'Foreign Keys',
-                                  value: status.foreignKeysEnabled == true ? 'Enabled' : 'Check',
-                                ),
-                                _StatusRow(
-                                  label: 'Migration',
-                                  value: status.migrationRevision ?? 'None',
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.lg),
-                          FilledButton.icon(
-                            onPressed: () => ref.invalidate(backendHealthProvider),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
-                            label: const Text('Recheck Connection'),
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: const Icon(
+                    Icons.account_balance_wallet_rounded,
+                    color: Colors.white,
+                    size: 36,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Stage 1 of 25 • Architecture, SQLite schema, migrations & API core ready',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.labelSmall,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(AppConfig.appName, style: theme.textTheme.headlineMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Restoring your secure session...',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              ],
             ),
           ),
         ),
@@ -228,51 +101,52 @@ class FoundationBootstrapScreen extends ConsumerWidget {
   }
 }
 
-class _InfoPill extends StatelessWidget {
-  const _InfoPill({required this.label});
+class _OfflineSessionScreen extends ConsumerWidget {
+  const _OfflineSessionScreen({required this.message});
 
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xxs + 1,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusRow extends StatelessWidget {
-  const _StatusRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
+  final String message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Text(label, style: theme.textTheme.bodyMedium),
-          Text(value, style: theme.textTheme.labelLarge),
-        ],
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text('Connection needed', style: theme.textTheme.titleLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      AuthStatusBanner(message: message, isError: true),
+                      const SizedBox(height: AppSpacing.lg),
+                      FilledButton.icon(
+                        onPressed: () =>
+                            ref.read(authControllerProvider.notifier).restoreSession(),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Retry Connection'),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      TextButton(
+                        onPressed: () => ref
+                            .read(authControllerProvider.notifier)
+                            .signOutOfflineSession(),
+                        child: const Text('Use a different account'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1,9 +1,6 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:spendwise/app.dart';
 import 'package:spendwise/core/utils/currency_formatter.dart';
 import 'package:spendwise/core/utils/date_formatter.dart';
-import 'package:spendwise/shared/models/health_status.dart';
 
 void main() {
   group('CurrencyFormatter (exact integer paise)', () {
@@ -36,41 +33,6 @@ void main() {
         DateFormatter.formatWeekRange(DateTime(2026, 12, 28), DateTime(2027, 1, 3)),
         '28/12/2026 - 03/01/2027',
       );
-    });
-  });
-
-  group('Stage 1 FoundationBootstrapScreen', () {
-    testWidgets('renders live healthy backend status from provider override', (tester) async {
-      const sampleHealth = HealthStatus(
-        status: 'ok',
-        service: 'SpendWise API',
-        version: '0.1.0',
-        environment: 'test',
-        currency: 'INR',
-        timezone: 'Asia/Kolkata',
-        dateFormat: 'DD/MM/YYYY',
-        serverDateIst: '31/12/2026',
-        serverDatetimeIst: '31/12/2026 12:35:00 IST',
-        dbConnected: true,
-        dbDialect: 'sqlite',
-        foreignKeysEnabled: true,
-        migrationRevision: '0001_initial_schema',
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            backendHealthProvider.overrideWith((ref) async => sampleHealth),
-          ],
-          child: const SpendWiseApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('SpendWise'), findsOneWidget);
-      expect(find.text('Connected to SQLite'), findsOneWidget);
-      expect(find.text('31/12/2026'), findsOneWidget);
-      expect(find.text('0001_initial_schema'), findsOneWidget);
     });
   });
 }

@@ -69,6 +69,23 @@ class Settings(BaseSettings):
                 )
             return key
         if not key or insecure_placeholder:
+            if self.environment == "development":
+                dev_secret_file = BACKEND_ROOT / ".dev_secret"
+                if dev_secret_file.is_file():
+                    persisted = dev_secret_file.read_text(encoding="utf-8").strip()
+                    if len(persisted) >= 32:
+                        return persisted
+                generated = secrets.token_urlsafe(48)
+                try:
+                    dev_secret_file.write_text(generated, encoding="utf-8")
+                    logger.warning(
+                        "Generated local development JWT secret at %s; set "
+                        "SPENDWISE_JWT_SECRET_KEY in .env for explicit configuration.",
+                        dev_secret_file.name,
+                    )
+                    return generated
+                except OSError:
+                    pass
             logger.warning(
                 "Using ephemeral development JWT secret; set SPENDWISE_JWT_SECRET_KEY "
                 "in .env so tokens survive restarts."

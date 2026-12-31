@@ -128,7 +128,7 @@ All 14 required tables are present plus 2 normalized supporting tables:
 |---:|---|---|
 | 1 | Project architecture and folder structure | Done |
 | 2 | Onboarding and splash screen | Pending |
-| 3 | Registration and login | Pending |
+| 3 | Registration and login | Done |
 | 4 | Navigation and theme system | Pending |
 | 5 | Dashboard | Pending |
 | 6 | Weekly budget management | Pending |

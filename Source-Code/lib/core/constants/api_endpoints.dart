@@ -5,6 +5,7 @@ abstract final class ApiEndpoints {
   // Reserved for subsequent implementation stages (2–23).
   static const String register = '/auth/register';
   static const String login = '/auth/login';
+  static const String logout = '/auth/logout';
   static const String me = '/auth/me';
   static const String dashboard = '/dashboard';
   static const String weeklyBudgets = '/budgets/weekly';
